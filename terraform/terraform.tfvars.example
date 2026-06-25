@@ -1,0 +1,12 @@
+# terraform.tfvars.example
+# Copy to terraform.tfvars and fill in your values.
+# NEVER commit terraform.tfvars to source control.
+
+aws_region    = "us-east-1"
+app_name      = "cloud-deploy-demo"
+environment   = "prod"
+instance_type = "t4g.micro"   # Free-Tier: 750 hrs/month for 12 months
+app_port      = 3000
+
+# Restrict SSH to your IP in production — or remove port 22 and use SSM
+ssh_allowed_cidrs = ["YOUR.IP.ADDRESS/32"]

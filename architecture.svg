@@ -1,0 +1,134 @@
+<svg width="680" viewBox="0 0 680 580" xmlns="http://www.w3.org/2000/svg" role="img">
+  <title>AWS Cloud Deploy Architecture</title>
+  <desc>Architecture showing GitHub Actions CI/CD pipeline deploying a Node.js app to AWS EC2 with IAM, Security Group, Elastic IP, and CloudWatch.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="#666" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <style>
+      text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: #1a1a1a; }
+      .th  { font-size: 13px; font-weight: 600; }
+      .ts  { font-size: 11px; fill: #555; }
+      .arr { stroke: #888; stroke-width: 1; fill: none; }
+      .lane-bg  { fill: none; stroke: #ccc; stroke-width: 0.5; stroke-dasharray: 4 3; }
+      /* Node fills */
+      .gray   { fill: #f5f5f4; stroke: #aaa; stroke-width: 0.5; }
+      .blue   { fill: #e6f1fb; stroke: #378add; stroke-width: 0.5; }
+      .teal   { fill: #e1f5ee; stroke: #1d9e75; stroke-width: 0.5; }
+      .amber  { fill: #faeeda; stroke: #ba7517; stroke-width: 0.5; }
+      .red    { fill: #fcebeb; stroke: #a32d2d; stroke-width: 0.5; }
+      .purple { fill: #eeedfe; stroke: #534ab7; stroke-width: 0.5; }
+      .coral  { fill: #faece7; stroke: #993c1d; stroke-width: 0.5; }
+      .green  { fill: #eaf3de; stroke: #3b6d11; stroke-width: 0.5; }
+      .inner  { fill: #fff; stroke: #ddd; stroke-width: 0.5; }
+    </style>
+  </defs>
+
+  <!-- Lane: Developer / GitHub -->
+  <rect class="lane-bg" x="20" y="20" width="180" height="540" rx="12"/>
+  <text class="ts" x="110" y="40" text-anchor="middle">Developer / GitHub</text>
+
+  <rect class="gray"   x="36" y="56"  width="148" height="44" rx="8"/>
+  <text class="th" x="110" y="74"  text-anchor="middle">git push</text>
+  <text class="ts" x="110" y="90"  text-anchor="middle">to main branch</text>
+
+  <rect class="blue"   x="36" y="130" width="148" height="44" rx="8"/>
+  <text class="th" x="110" y="148" text-anchor="middle">GitHub Actions</text>
+  <text class="ts" x="110" y="164" text-anchor="middle">CI/CD workflow</text>
+
+  <line x1="110" y1="100" x2="110" y2="128" class="arr" marker-end="url(#arrow)"/>
+
+  <rect class="teal"   x="36" y="210" width="66"  height="40" rx="6"/>
+  <text class="th" x="69"  y="226" text-anchor="middle">Test</text>
+  <text class="ts" x="69"  y="242" text-anchor="middle">Jest</text>
+
+  <rect class="purple" x="118" y="210" width="66"  height="40" rx="6"/>
+  <text class="th" x="151" y="226" text-anchor="middle">Terraform</text>
+  <text class="ts" x="151" y="242" text-anchor="middle">apply</text>
+
+  <line x1="82"  y1="174" x2="69"  y2="208" class="arr" marker-end="url(#arrow)"/>
+  <line x1="138" y1="174" x2="151" y2="208" class="arr" marker-end="url(#arrow)"/>
+
+  <rect class="coral"  x="36" y="286" width="148" height="44" rx="8"/>
+  <text class="th" x="110" y="304" text-anchor="middle">Deploy App</text>
+  <text class="ts" x="110" y="320" text-anchor="middle">SSM RunCommand</text>
+
+  <line x1="69"  y1="250" x2="88"  y2="284" class="arr" marker-end="url(#arrow)"/>
+  <line x1="151" y1="250" x2="132" y2="284" class="arr" marker-end="url(#arrow)"/>
+
+  <rect class="green"  x="36" y="364" width="148" height="40" rx="8"/>
+  <text class="th" x="110" y="380" text-anchor="middle">Smoke test</text>
+  <text class="ts" x="110" y="396" text-anchor="middle">GET /health → 200</text>
+
+  <line x1="110" y1="330" x2="110" y2="362" class="arr" marker-end="url(#arrow)"/>
+
+  <!-- Lane: AWS Cloud -->
+  <rect class="lane-bg" x="220" y="20" width="440" height="540" rx="12"/>
+  <text class="ts" x="440" y="40" text-anchor="middle">AWS Cloud (us-east-1)</text>
+
+  <rect class="amber"  x="236" y="56"  width="154" height="56" rx="8"/>
+  <text class="th" x="313" y="76"  text-anchor="middle">IAM Role</text>
+  <text class="ts" x="313" y="96"  text-anchor="middle">SSM · CloudWatch · S3</text>
+
+  <rect class="red"    x="236" y="134" width="154" height="56" rx="8"/>
+  <text class="th" x="313" y="154" text-anchor="middle">Security Group</text>
+  <text class="ts" x="313" y="174" text-anchor="middle">:80 :3000 :22 in</text>
+
+  <rect class="blue"   x="236" y="220" width="154" height="140" rx="12"/>
+  <text class="th" x="313" y="247" text-anchor="middle">EC2 Instance</text>
+  <text class="ts" x="313" y="265" text-anchor="middle">t4g.micro · AL2023</text>
+
+  <rect class="inner"  x="252" y="278" width="58"  height="32" rx="6"/>
+  <text class="ts" x="281" y="295" text-anchor="middle">nginx :80</text>
+
+  <rect class="inner"  x="326" y="278" width="52"  height="32" rx="6"/>
+  <text class="ts" x="352" y="295" text-anchor="middle">Node :3000</text>
+
+  <rect class="inner"  x="252" y="320" width="126" height="28" rx="6"/>
+  <text class="ts" x="315" y="337" text-anchor="middle">PM2 process manager</text>
+
+  <line x1="310" y1="294" x2="324" y2="294" class="arr" marker-end="url(#arrow)"/>
+
+  <rect class="teal"   x="236" y="382" width="154" height="44" rx="8"/>
+  <text class="th" x="313" y="400" text-anchor="middle">Elastic IP</text>
+  <text class="ts" x="313" y="416" text-anchor="middle">Stable public address</text>
+
+  <rect class="purple" x="236" y="448" width="154" height="44" rx="8"/>
+  <text class="th" x="313" y="466" text-anchor="middle">CloudWatch</text>
+  <text class="ts" x="313" y="482" text-anchor="middle">Metrics · Logs · Alarm</text>
+
+  <rect class="gray"   x="416" y="56"  width="228" height="44" rx="8"/>
+  <text class="th" x="530" y="74"  text-anchor="middle">S3 Bucket</text>
+  <text class="ts" x="530" y="90"  text-anchor="middle">TF state · Deploy bundle</text>
+
+  <rect class="gray"   x="416" y="122" width="228" height="44" rx="8"/>
+  <text class="th" x="530" y="140" text-anchor="middle">DynamoDB</text>
+  <text class="ts" x="530" y="156" text-anchor="middle">Terraform state lock</text>
+
+  <rect class="coral"  x="416" y="188" width="228" height="44" rx="8"/>
+  <text class="th" x="530" y="206" text-anchor="middle">SSM Session Manager</text>
+  <text class="ts" x="530" y="222" text-anchor="middle">Shell access without SSH</text>
+
+  <rect class="green"  x="416" y="382" width="228" height="44" rx="8"/>
+  <text class="th" x="530" y="400" text-anchor="middle">Internet</text>
+  <text class="ts" x="530" y="416" text-anchor="middle">HTTP :80 → nginx → Node.js</text>
+
+  <!-- AWS connectors -->
+  <line x1="313" y1="112" x2="313" y2="132" class="arr" marker-end="url(#arrow)"/>
+  <line x1="313" y1="190" x2="313" y2="218" class="arr" marker-end="url(#arrow)"/>
+  <line x1="313" y1="360" x2="313" y2="380" class="arr" marker-end="url(#arrow)"/>
+  <path d="M390 330 L410 330 L410 470 L392 470" fill="none" stroke="#888" stroke-width="1" marker-end="url(#arrow)"/>
+  <line x1="416" y1="78"  x2="392" y2="78"  class="arr" marker-end="url(#arrow)"/>
+  <line x1="416" y1="144" x2="392" y2="144" class="arr" marker-end="url(#arrow)"/>
+  <line x1="416" y1="210" x2="392" y2="290" class="arr" marker-end="url(#arrow)"/>
+  <line x1="392" y1="404" x2="414" y2="404" class="arr" marker-end="url(#arrow)"/>
+
+  <!-- Cross-lane dashed connectors -->
+  <path d="M200 308 L220 308 L220 166 L234 166" fill="none" stroke="#bbb" stroke-width="1" stroke-dasharray="5 3" marker-end="url(#arrow)"/>
+  <path d="M200 330 L210 330 L210 210 L414 210" fill="none" stroke="#bbb" stroke-width="1" stroke-dasharray="5 3" marker-end="url(#arrow)"/>
+  <path d="M184 384 L206 384 L206 404 L234 404" fill="none" stroke="#bbb" stroke-width="1" stroke-dasharray="5 3" marker-end="url(#arrow)"/>
+
+  <!-- Legend -->
+  <text class="ts" x="24" y="520">— — CI/CD cross-lane</text>
+  <text class="ts" x="24" y="538">——  AWS resource link</text>
+</svg>

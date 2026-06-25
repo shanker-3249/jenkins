@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cloud Deploy Demo</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #58a6ff;
+      --green: #3fb950;
+      --yellow: #d29922;
+      --red: #f85149;
+      --font: 'SF Mono', 'Fira Code', monospace;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem 1rem;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 2.5rem;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      background: rgba(88, 166, 255, 0.1);
+      border: 1px solid rgba(88, 166, 255, 0.3);
+      color: var(--accent);
+      padding: 0.25rem 0.75rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-family: var(--font);
+      margin-bottom: 1rem;
+    }
+
+    .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); animation: pulse 2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+    h1 { font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 0.5rem; }
+    p.sub { color: var(--muted); font-size: 0.95rem; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 1rem;
+      width: 100%;
+      max-width: 900px;
+      margin-bottom: 2rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.25rem 1.5rem;
+    }
+
+    .card-label {
+      font-size: 0.7rem;
+      font-family: var(--font);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 0.5rem;
+    }
+
+    .card-value {
+      font-size: 1.1rem;
+      font-family: var(--font);
+      color: var(--text);
+      word-break: break-all;
+    }
+
+    .status-dot {
+      display: inline-block;
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      margin-right: 0.4rem;
+    }
+
+    .status-dot.healthy { background: var(--green); }
+    .status-dot.loading { background: var(--yellow); }
+    .status-dot.error   { background: var(--red); }
+
+    .endpoint-list {
+      width: 100%;
+      max-width: 900px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      margin-bottom: 2rem;
+    }
+
+    .endpoint-list h2 {
+      padding: 1rem 1.5rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .endpoint {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: 0.85rem 1.5rem;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--font);
+      font-size: 0.85rem;
+    }
+    .endpoint:last-child { border-bottom: none; }
+
+    .method {
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 0.15rem 0.5rem;
+      border-radius: 4px;
+      min-width: 3.5rem;
+      text-align: center;
+    }
+    .method.get { background: rgba(63,185,80,0.15); color: var(--green); }
+
+    .path { color: var(--accent); }
+    .desc { color: var(--muted); font-size: 0.78rem; margin-left: auto; font-family: sans-serif; }
+
+    footer {
+      color: var(--muted);
+      font-size: 0.78rem;
+      text-align: center;
+      margin-top: auto;
+      padding-top: 2rem;
+    }
+
+    footer a { color: var(--accent); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="badge"><span class="dot"></span> Live on AWS EC2</div>
+    <h1>Cloud Deploy Demo</h1>
+    <p class="sub">Node.js · Terraform · GitHub Actions · AWS</p>
+  </header>
+
+  <div class="grid" id="info-grid">
+    <div class="card">
+      <div class="card-label">Status</div>
+      <div class="card-value" id="status"><span class="status-dot loading"></span>Loading…</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Hostname</div>
+      <div class="card-value" id="hostname">—</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Version</div>
+      <div class="card-value" id="version">—</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Environment</div>
+      <div class="card-value" id="environment">—</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Node.js</div>
+      <div class="card-value" id="node">—</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Uptime</div>
+      <div class="card-value" id="uptime">—</div>
+    </div>
+  </div>
+
+  <div class="endpoint-list">
+    <h2>Available Endpoints</h2>
+    <div class="endpoint">
+      <span class="method get">GET</span>
+      <span class="path">/</span>
+      <span class="desc">This page</span>
+    </div>
+    <div class="endpoint">
+      <span class="method get">GET</span>
+      <span class="path">/health</span>
+      <span class="desc">Health check (200 OK)</span>
+    </div>
+    <div class="endpoint">
+      <span class="method get">GET</span>
+      <span class="path">/api/info</span>
+      <span class="desc">Runtime metadata JSON</span>
+    </div>
+  </div>
+
+  <footer>
+    Deployed with <a href="https://developer.hashicorp.com/terraform" target="_blank">Terraform</a> ·
+    CI/CD via <a href="https://github.com/features/actions" target="_blank">GitHub Actions</a> ·
+    Hosted on <a href="https://aws.amazon.com/ec2/" target="_blank">AWS EC2</a>
+  </footer>
+
+  <script>
+    async function load() {
+      try {
+        const [health, info] = await Promise.all([
+          fetch('/health').then(r => r.json()),
+          fetch('/api/info').then(r => r.json()),
+        ]);
+
+        document.getElementById('status').innerHTML =
+          `<span class="status-dot healthy"></span>${health.status}`;
+        document.getElementById('hostname').textContent = info.hostname;
+        document.getElementById('version').textContent  = info.version;
+        document.getElementById('environment').textContent = info.environment;
+        document.getElementById('node').textContent    = info.nodeVersion;
+        document.getElementById('uptime').textContent  = Math.floor(info.uptime) + 's';
+      } catch {
+        document.getElementById('status').innerHTML =
+          `<span class="status-dot error"></span>unreachable`;
+      }
+    }
+    load();
+    setInterval(load, 10000);
+  </script>
+</body>
+</html>

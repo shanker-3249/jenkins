@@ -1,0 +1,257 @@
+###############################################################################
+# .github/workflows/deploy.yml
+# CI/CD pipeline: Test → Terraform Plan → Terraform Apply → Deploy to EC2
+###############################################################################
+
+name: CI / CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  AWS_REGION:      us-east-1
+  APP_NAME:        cloud-deploy-demo
+  APP_DIR:         /opt/cloud-deploy-demo
+  TF_VERSION:      1.7.5
+  NODE_VERSION:    "20"
+
+permissions:
+  contents: read
+  id-token:  write   # Required for OIDC (keyless AWS auth)
+
+###############################################################################
+# JOB 1 — test
+###############################################################################
+jobs:
+  test:
+    name: Test (Node.js)
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: app
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests
+        run: npm test
+
+      - name: Upload coverage
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage
+          path: app/coverage/
+          retention-days: 7
+
+###############################################################################
+# JOB 2 — terraform-plan (PRs only)
+###############################################################################
+  terraform-plan:
+    name: Terraform Plan
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    needs: test
+
+    defaults:
+      run:
+        working-directory: terraform
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Setup Terraform ${{ env.TF_VERSION }}
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+
+      - name: Terraform Init
+        run: terraform init
+
+      - name: Terraform Format Check
+        run: terraform fmt -check -recursive
+
+      - name: Terraform Validate
+        run: terraform validate
+
+      - name: Terraform Plan
+        run: |
+          terraform plan \
+            -var="app_version=${{ github.sha }}" \
+            -out=tfplan \
+            -no-color 2>&1 | tee plan.txt
+
+      - name: Comment Plan on PR
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs   = require('fs');
+            const plan = fs.readFileSync('terraform/plan.txt', 'utf8');
+            const body = `## Terraform Plan\n\`\`\`hcl\n${plan.slice(0, 60000)}\n\`\`\``;
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo:  context.repo.repo,
+              body,
+            });
+
+###############################################################################
+# JOB 3 — terraform-apply (main branch only)
+###############################################################################
+  terraform-apply:
+    name: Terraform Apply
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    needs: test
+    environment: production   # Requires manual approval in GitHub (optional)
+
+    outputs:
+      public_ip: ${{ steps.outputs.outputs.public_ip }}
+
+    defaults:
+      run:
+        working-directory: terraform
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Setup Terraform ${{ env.TF_VERSION }}
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: true
+
+      - name: Terraform Init
+        run: terraform init
+
+      - name: Terraform Apply
+        run: |
+          terraform apply -auto-approve \
+            -var="app_version=${{ github.sha }}"
+
+      - name: Capture outputs
+        id: outputs
+        run: echo "public_ip=$(terraform output -raw public_ip)" >> "$GITHUB_OUTPUT"
+
+###############################################################################
+# JOB 4 — deploy-app (push app code to EC2 via SSM)
+###############################################################################
+  deploy-app:
+    name: Deploy Application
+    runs-on: ubuntu-latest
+    needs: terraform-apply
+    environment: production
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Setup Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install production dependencies
+        working-directory: app
+        run: npm ci --omit=dev
+
+      - name: Package application
+        run: |
+          tar -czf app.tar.gz \
+            app/server.js \
+            app/package.json \
+            app/package-lock.json \
+            app/public/ \
+            app/node_modules/
+
+      - name: Get instance ID from Terraform state
+        id: instance
+        run: |
+          cd terraform && terraform init -backend-config="bucket=${{ secrets.TF_STATE_BUCKET }}"
+          echo "id=$(terraform output -raw instance_id)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload app bundle via SSM S3 pre-signed URL
+        # Alternative: use aws s3 cp + SSM RunCommand for zero-SSH deploys
+        run: |
+          aws s3 cp app.tar.gz s3://${{ secrets.DEPLOY_BUCKET }}/app-${{ github.sha }}.tar.gz
+
+      - name: Deploy via SSM Run Command
+        run: |
+          COMMAND_ID=$(aws ssm send-command \
+            --instance-ids "${{ steps.instance.outputs.id }}" \
+            --document-name "AWS-RunShellScript" \
+            --parameters "commands=[
+              'aws s3 cp s3://${{ secrets.DEPLOY_BUCKET }}/app-${{ github.sha }}.tar.gz /tmp/app.tar.gz',
+              'tar -xzf /tmp/app.tar.gz -C ${{ env.APP_DIR }} --strip-components=1',
+              'cd ${{ env.APP_DIR }} && npm ci --omit=dev',
+              'pm2 reload ${{ env.APP_NAME }} || pm2 start ${{ env.APP_DIR }}/server.js --name ${{ env.APP_NAME }}',
+              'pm2 save'
+            ]" \
+            --query "Command.CommandId" \
+            --output text)
+
+          echo "SSM Command ID: $COMMAND_ID"
+
+          # Poll until command completes
+          for i in $(seq 1 20); do
+            STATUS=$(aws ssm get-command-invocation \
+              --command-id "$COMMAND_ID" \
+              --instance-id "${{ steps.instance.outputs.id }}" \
+              --query "Status" --output text 2>/dev/null || echo "Pending")
+            echo "[$i] Status: $STATUS"
+            if [ "$STATUS" = "Success" ]; then break; fi
+            if [ "$STATUS" = "Failed" ]; then exit 1; fi
+            sleep 10
+          done
+
+      - name: Smoke test — health check
+        run: |
+          URL="http://${{ needs.terraform-apply.outputs.public_ip }}/health"
+          echo "Testing $URL"
+          for i in $(seq 1 5); do
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" "$URL" || echo "000")
+            echo "Attempt $i — HTTP $STATUS"
+            if [ "$STATUS" = "200" ]; then
+              echo "✅ Health check passed"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "❌ Health check failed after 5 attempts"
+          exit 1
+
+      - name: Notify on success
+        if: success()
+        run: |
+          echo "🚀 Deployed ${{ github.sha }} to http://${{ needs.terraform-apply.outputs.public_ip }}"

@@ -1,0 +1,22 @@
+# Terraform
+terraform/.terraform/
+terraform/.terraform.lock.hcl
+terraform/terraform.tfvars
+terraform/tfplan
+terraform/*.tfstate
+terraform/*.tfstate.backup
+terraform/plan.txt
+
+# Node.js
+node_modules/
+npm-debug.log*
+app/coverage/
+app/.env
+
+# Build artefacts
+*.tar.gz
+*.zip
+
+# OS
+.DS_Store
+Thumbs.db
